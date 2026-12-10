@@ -2,7 +2,7 @@
 
 Offline, zero-cost text-to-image generation pipeline built with **ComfyUI**, **Stable Diffusion 1.5 (`Realistic Vision V5.1`)**, and **OpenVINO** CPU optimization.
 
-![localAI-2026-11-28_21-44.png](localAI-2026-11-28_21-44.png)
+![localAI-2026-11-28_21-44.png](assets/localAI-2026-11-28_21-44.png)
 ## Overview
 
 `txt2img-ai` demonstrates a reproducible local generative AI workflow capable of synthesizing photorealistic images from natural-language prompts directly on standard laptop CPU hardware—with no cloud APIs, subscriptions, or discrete GPU required.
@@ -36,6 +36,20 @@ Offline, zero-cost text-to-image generation pipeline built with **ComfyUI**, **S
 
 Think of this workflow like an **assembly line** that turns static noise and a text description into a finished picture on your CPU:
 
+```
+[Positive / Negative Prompts]
+             │
+             ▼
+    [CLIP Text Encode] ──► Conditioning (what to draw / avoid)
+                                      │
+                                      ▼
+[Empty Latent Image] ──► [KSampler (Denoising)] ──► [VAE Decode] ──► [Save Image]
+ (starting latent)       (removes noise over          (decompresses      (human-viewable
+                          steps with MODEL &           latent format to     preview & .png
+                          conditioning)                human-previewable    file on disk)
+                                                       image)
+```
+
 1. **Opening the Model Toolbox (`Load Checkpoint`):** Your checkpoint file (`Realistic_Vision_V5.1_fp16-no-ema.safetensors`) contains three main tools packed into one file:
    * **`MODEL` (the artist/painter):** Knows how to shape realistic details step by step.
    * **`CLIP` (the translator):** Turns your words into instructions the model understands.
@@ -58,6 +72,39 @@ A **latent** (or **latent tensor**) is a compressed, behind-the-scenes "blueprin
 * **Fewer Numbers to Calculate:** A standard $512 \times 512$ color image has $512 \times 512 \times 3 = 786,432$ pixel values. In Stable Diffusion 1.5, that same image compresses down to a smaller $64 \times 64$ grid with $4$ channels ($64 \times 64 \times 4 = 16,384$ values)—nearly **48x fewer values** per step.
 * **Faster CPU Execution & Lower RAM Usage:** Doing 20 denoising steps on every single pixel would take much longer and use far more memory, especially on a laptop CPU. Working in latent space makes local generation practical and fast.
 
+#### What a Latent Image Looks Like & How Denoising Works in Steps
+If you peek inside the pipeline while it runs, what you see depends on **whether you look at raw latent channels or decode the latent with the VAE**:
+
+* **Raw latent tensor (un-decoded):** The $64 \times 64 \times 4$ latent has 4 abstract feature channels rather than human Red-Green-Blue (RGB) colors. Looking directly at raw channels shows colorful, grainy, or abstract blocks—meaningful to the neural network, not yet a normal photo.
+* **Decoded intermediate latent (passed through `VAE Decode`):** Decoding the latent at any step turns that compressed state into a human-viewable preview of what the AI currently "sees":
+
+```text
+Step 0 (Start)       Steps 1–6 (Early)      Steps 7–14 (Middle)     Steps 15–20 (Final)
+Pure random noise  ──► Coarse blobs &     ──► Subject pose, light,  ──► Sharp edges, skin/
+(Empty Latent)       color layout emerge     & scene structure lock     fabric & fine detail
+```
+
+1. **Step 0 — Pure Noise (`Empty Latent Image`):** Starts as random Gaussian noise with no recognizable subject yet.
+2. **Early Steps (Steps ~1–6) — Broad Composition:** `KSampler` and `MODEL` follow your prompt (`CONDITIONING`) to carve out rough color zones, background vs. foreground areas, and coarse shapes.
+3. **Middle Steps (Steps ~7–14) — Structure & Lighting:** Heavy grain clears out; body/face proportions, camera framing, and light direction take clear shape.
+4. **Late Steps (Steps ~15–20) — Fine Texture & Polish:** High-frequency details—eyes, hair strands, fabric weave, and natural lighting transitions—resolve cleanly before the final `VAE Decode`.
+
+*(Note: Standard ComfyUI runs `VAE Decode` once after `KSampler` finishes to save CPU/RAM time; if you ever inspect intermediate steps via a preview/latent-tap workflow or script, you see this exact progression.)*
+
+##### Step-by-Step Denoising Visual Examples (`assets/`)
+
+![Portrait denoising progression from noise to refined character](assets/denoise.jpg) *`assets/denoise.jpg` — Step-by-step progression from high-noise blocks to a defined portrait and hat.*
+
+![Architectural scene denoising progression](assets/denoise-2.jpg) *`assets/denoise-2.jpg` — Step-by-step progression from noise into warm lighting, arches, and pillars.*
+
+![Detailed subject denoising progression](assets/denoise-3.jpg) *`assets/denoise-3.jpg` — Step-by-step progression from abstract noise into clear facial and texture detail.*
+
+##### References for Understanding Latent Space & Diffusion Models
+
+* [Latent Diffusion Models: Components and Denoising Steps](https://victordibia.com/blog/stable-diffusion-denoising/) — Visual walkthrough of decoded latent previews across denoising steps alongside the VAE and denoising model pipeline.  
+* [Step by Step Visual Introduction to Diffusion Models (Medium)](https://medium.com/@kemalpiro/step-by-step-visual-introduction-to-diffusion-models-235942d2f15c) — Step-by-step visual guide to forward/reverse diffusion and noise removal.  
+* [1401 Introduction to Latent Diffusion Models (QUT GenAI Lab Notebook)](https://colab.research.google.com/github/QUT-GenAI-Lab/genai-explained/blob/main/notebooks/1401%20Introduction%20to%20Latent%20Diffusion%20Models.ipynb) — Hands-on notebook covering latent space compression, VAE encoding/decoding, and denoising mechanics.
+
 #### How Latent Flows Through Your ComfyUI Graph
 1. **`Empty Latent Image` (`512 × 512`):** Creates the starting compressed noise canvas (`LATENT`) that sets the target image dimensions.
 2. **`KSampler`:** Takes that starting `LATENT`, uses `MODEL` plus your `positive` and `negative` `CONDITIONING` to remove noise over 20 steps, and outputs a cleaned `LATENT` blueprint.
@@ -67,7 +114,47 @@ A **latent** (or **latent tensor**) is a compressed, behind-the-scenes "blueprin
 
 ---
 
-### 2. Current Node Wiring
+### Current Node Wiring
+
+```mermaid
+flowchart LR
+    subgraph Left["Inputs & Conditioning"]
+        direction TB
+        ckpt["<b>Load Checkpoint</b><br/>CheckpointLoaderSimple (ID: 1)<br/>Realistic_Vision_V5.1_fp16-no-ema.safetensors"]
+        latent["<b>Empty Latent Image</b><br/>EmptyLatentImage (ID: 4)<br/>width: 512 | height: 512 | batch_size: 1"]
+        pos["<b>CLIP Text Encode (Prompt) [Positive]</b><br/>CLIPTextEncode (ID: 2)"]
+        neg["<b>CLIP Text Encode (Prompt) [Negative]</b><br/>CLIPTextEncode (ID: 3)"]
+    end
+
+    subgraph Center["Denoising Stage"]
+        direction TB
+        ksampler["<b>KSampler</b> (ID: 5)<br/>steps: 20 | cfg: 8.0 | euler | simple | denoise: 1.00"]
+    end
+
+    subgraph Right["Decoding & Output"]
+        direction TB
+        decode["<b>VAE Decode</b><br/>VAEDecode (ID: 6)"]
+        save["<b>Save Image</b><br/>SaveImage (ID: 7)<br/>filename_prefix: ComfyUI"]
+    end
+
+    ckpt -->|"Link 1 · MODEL (purple) → model"| ksampler
+    ckpt -->|"Link 2 · CLIP (yellow) → clip"| pos
+    ckpt -->|"Link 4 · CLIP (yellow) → clip"| neg
+    ckpt -->|"Link 3 · VAE (red) → vae"| decode
+
+    latent -->|"Link 6 · LATENT (pink) → latent_image"| ksampler
+    pos -->|"Link 9 · CONDITIONING (yellow) → positive"| ksampler
+    neg -->|"Link 10 · CONDITIONING (yellow) → negative"| ksampler
+
+    ksampler -->|"Link 11 · LATENT (pink) → samples"| decode
+    decode -->|"Link 5 · IMAGE (blue) → images"| save
+
+    linkStyle 0 stroke:#a855f7,stroke-width:2px
+    linkStyle 1,2,5,6 stroke:#eab308,stroke-width:2px
+    linkStyle 3 stroke:#ef4444,stroke-width:2px
+    linkStyle 4,7 stroke:#ec4899,stroke-width:2px
+    linkStyle 8 stroke:#3b82f6,stroke-width:2px
+```
 
 1. **Load Checkpoint** (`Realistic_Vision_V5.1_fp16-no-ema.safetensors`)
 
