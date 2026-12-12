@@ -1,0 +1,24 @@
+--extra-index-url https://download.pytorch.org/whl/cu130
+torch==2.14.1+cu130
+torchvision
+numpy
+tqdm
+accelerate
+bitsandbytes
+transformers
+diffusers
+safetensors
+huggingface-hub
+albumentations
+opencv-python
+pillow
+voluptuous
+toml
+lion-pytorch
+prodigyopt
+einops
+ftfy
+timm
+imagesize
+httpx
+tensorboardX

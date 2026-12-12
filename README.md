@@ -222,6 +222,24 @@ python main.py --cpu --use-pytorch-cross-attention --enable-manager
 3. **Load the Saved Workflow:** Open the ComfyUI workflow sidebar/menu and load **`sd15_realistic_vision_v51_cpu_512`** (`sd15_realistic_vision_v51_cpu_512.json`) to restore all nodes and connections.
 4. **Stop the Server:** Press `Ctrl + C` in PowerShell when finished.
 
+---
+
+## Expanded Pipeline Guides Summary (`docs/`)
+
+### 1. NVIDIA CUDA 13 (`cu130`) GPU Workflow (`docs/2-comfyui_realistic_vision_v5_1_gpu_guide.md`)
+* **Target Setup:** `sd15_realistic_vision_v51_gpu_512` on a GTX 1650 SUPER (4 GB VRAM, Compute Capability `7.5`, Driver `621.47`) with Ryzen 5 3600 and 32 GB RAM in ComfyUI (`E:\localAI\ComfyUI`, `.venv`).
+* **Stack & Launch:** Installs PyTorch `cu130` (`torch 2.14.1+cu130`) and `comfyui-manager`, places `Realistic_Vision_V5.1_fp16-no-ema.safetensors` in `models\checkpoints`, and launches with `python main.py --enable-manager` (or `--lowvram --enable-manager` when VRAM headroom is tight).
+* **Sampling Defaults:** Typically uses `20` steps at `512 × 512`, `cfg` around `5.5`–`7.0` with `dpmpp_2m` and `karras`, saving outputs to `E:\localAI\ComfyUI\output`.
+
+### 2. Targeted Face Refinement with `FaceDetailer` (`docs/3-facedetailer_journey_in_comfyui.md`)
+* **Workflow:** `sd15_realistic_vision_v51_gpu_facedetailer.json` (tested at `512 × 768` base resolution) inserts `FaceDetailer` between `VAE Decode` and `Save Image` so facial features receive a focused refinement pass instead of relying on a small region of the full frame.
+* **Dependencies & Wiring:** Installed via **Nodes Manager** (`ComfyUI Impact Pack` + `ComfyUI Impact Subpack`) with `bbox/face_yolov8m.pt` wired into `bbox_detector`, routing `IMAGE`, `MODEL`, `CLIP`, `VAE`, `positive`, and `negative` into `FaceDetailer` (`guide_size: 512`, `max_size: 1024`, `steps: 12`, `cfg: 6`, `dpmpp_2m`, `karras`, `denoise: 0.3`).
+* **Hardware Guardrails:** Use `--lowvram --enable-manager` on 4 GB VRAM if detector + detailer passes exceed VRAM, or keep resolutions/passes modest on CPU.
+
+### 3. Local SD 1.5 LoRA Training & Evaluation (`docs/4-project_sd_1_5_lora_training_journey.md`)
+* **How LoRA Works:** Trains compact low-rank adapter matrices (`lora_down` and `lora_up`, ~18.1 MB `.safetensors` files) on frozen base weights so concepts can be toggled and scaled (`strength_model`) at inference time in ComfyUI without modifying the base checkpoint.
+* **Step Math & Training Loop:** `13` images $\times$ `10` repeats = `130` steps/epoch $\times$ `10` epochs = `1,300` total steps (`260` steps per saved checkpoint at intervals of `2` epochs), updating UNet weights (`"text_encoder_lr": 0`, `learning_rate: 3e-5`, `max_bucket_reso: 512`) in `sd-scripts` (`E:\localAI\sd-scripts\venv`).
+* **Stability & ComfyUI Testing:** Switching `"mixed_precision"` from `"fp16"` to `"no"` (`float32` on `cuda:0`) resolved recurring `avr_loss=nan` runs across all `1,300` steps; testing checkpoints in `E:\localAI\ComfyUI\models\loras` via `LoraLoaderModelOnly` (`MODEL` path) with a fixed seed and `<trigger>,` showed higher weights (`1.00`) over-applying coverage while mid-range weights (`~0.75`) on earlier/late checkpoints balanced concept trigger strength against secondary dataset details.
 
 ---
 ## For Recruiters & Hiring Teams

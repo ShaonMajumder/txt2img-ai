@@ -1,0 +1,14 @@
+.*
+training/
+trained/
+captions.txt
+
+# remove training context
+apply_captions.py
+caption_training_data_fast.py
+lora_config.json
+prepare_dataset.py
+restore_baseline.bat
+run_feature_lora.py
+train_feature_lora.bat
+sd15_realistic_vision_v51_cpu_512_load_loras.json
