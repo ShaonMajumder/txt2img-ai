@@ -2,6 +2,8 @@
 
 This document records the end-to-end process of preparing a custom dataset, backing up baseline assets, configuring a CUDA 13 training environment on a 4 GB GTX 1650 SUPER, resolving dependency and `fp16` `NaN` loss issues, tuning learning rates, gradient clipping, bucket resolution, and optimizer settings, and evaluating the trained LoRA checkpoints in ComfyUI with `Realistic_Vision_V5.1_fp16-no-ema.safetensors`.
 
+![Training Time](../assets/lora-training-2026-12-12_01-02.png)
+
 ---
 
 ## 1. Core Concepts: What Is LoRA, How `1,300` Comes From, and How Training & Inference Work
