@@ -1,0 +1,2070 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>txt2img-ai • Local Diffusion Studio</title>
+  <link rel="icon" type="image/svg+xml"
+    href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%236366f1' stroke-width='2.2'%3E%3Cpath d='M12 3l2.2 5.8L20 11l-5.8 2.2L12 19l-2.2-5.8L4 11l5.8-2.2L12 3z'/%3E%3C/svg%3E" />
+  <style>
+    :root {
+      --bg: #09090b;
+      --surface: #111114;
+      --card: #141418;
+      --input: #18181d;
+      --border: rgba(255, 255, 255, 0.08);
+      --border-strong: rgba(255, 255, 255, 0.14);
+      --text: #f4f4f5;
+      --text-secondary: #a1a1aa;
+      --text-muted: #71717a;
+      --accent: #6366f1;
+      --accent-hover: #4f46e5;
+      --love: #f43f5e;
+      --ok: #10b981;
+      --err: #ef4444;
+      --mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Inter", "Segoe UI", Roboto, sans-serif;
+      background:
+        radial-gradient(circle at 35% -12%, rgba(99, 102, 241, 0.09), transparent 45%),
+        var(--bg);
+      color: var(--text);
+      height: 100vh;
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    header {
+      height: 56px;
+      padding: 0 22px;
+      border-bottom: 1px solid var(--border);
+      background: rgba(9, 9, 11, 0.85);
+      backdrop-filter: blur(12px);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-shrink: 0;
+      z-index: 10;
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .brand-mark {
+      width: 26px;
+      height: 26px;
+      border-radius: 7px;
+      background: linear-gradient(135deg, #6366f1, #8b5cf6);
+      display: grid;
+      place-items: center;
+      box-shadow: 0 0 16px rgba(99, 102, 241, 0.25);
+    }
+
+    .brand-mark svg {
+      width: 14px;
+      height: 14px;
+      color: #fff;
+    }
+
+    .brand-name {
+      font-size: 0.94rem;
+      font-weight: 600;
+      letter-spacing: -0.01em;
+    }
+
+    .brand-tag {
+      font-size: 0.74rem;
+      color: var(--text-secondary);
+      padding-left: 10px;
+      border-left: 1px solid var(--border);
+    }
+
+    .brand-eng {
+      font-size: 0.74rem;
+      color: var(--text-secondary);
+      padding-left: 10px;
+      border-left: 1px solid var(--border);
+    }
+
+    .header-right {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .clear-btn {
+      background: transparent;
+      border: 1px solid var(--border);
+      color: var(--text-secondary);
+      font-size: 0.76rem;
+      padding: 5px 11px;
+      border-radius: 999px;
+      cursor: pointer;
+      transition: all 0.15s ease;
+    }
+
+    .clear-btn:hover {
+      background: var(--input);
+      color: var(--text);
+      border-color: var(--border-strong);
+    }
+
+    .status-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+      font-size: 0.75rem;
+      font-family: var(--mono);
+      padding: 5px 12px;
+      border-radius: 999px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      color: var(--text-secondary);
+    }
+
+    .dot {
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      background: var(--text-muted);
+    }
+
+    .status-pill.ok {
+      color: #a7f3d0;
+      border-color: rgba(16, 185, 129, 0.28);
+      background: rgba(16, 185, 129, 0.08);
+    }
+
+    .status-pill.ok .dot {
+      background: var(--ok);
+      box-shadow: 0 0 8px var(--ok);
+    }
+
+    .status-pill.err {
+      color: #fecaca;
+      border-color: rgba(239, 68, 68, 0.28);
+      background: rgba(239, 68, 68, 0.08);
+    }
+
+    .status-pill.err .dot {
+      background: var(--err);
+    }
+
+    .workspace {
+      flex: 1;
+      min-height: 0;
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) 320px;
+    }
+
+    main {
+      overflow-y: auto;
+      padding: 16px 22px 14px;
+      scroll-behavior: smooth;
+    }
+
+    main::-webkit-scrollbar,
+    aside::-webkit-scrollbar,
+    .gallery-body::-webkit-scrollbar,
+    .favorites-body::-webkit-scrollbar {
+      width: 6px;
+    }
+
+    main::-webkit-scrollbar-thumb,
+    aside::-webkit-scrollbar-thumb,
+    .gallery-body::-webkit-scrollbar-thumb,
+    .favorites-body::-webkit-scrollbar-thumb {
+      background: rgba(255, 255, 255, 0.1);
+      border-radius: 999px;
+    }
+
+    .feed {
+      max-width: 860px;
+      margin: 0 auto;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+
+    .empty-state {
+      margin: 28px auto 8px;
+      max-width: 560px;
+      text-align: center;
+      padding: 26px 24px;
+      border-radius: 16px;
+      background: rgba(20, 20, 24, 0.65);
+      border: 1px solid var(--border);
+    }
+
+    .empty-state h1 {
+      font-size: 1.1rem;
+      font-weight: 600;
+      letter-spacing: -0.02em;
+      margin-bottom: 8px;
+    }
+
+    .empty-state p {
+      font-size: 0.86rem;
+      color: var(--text-secondary);
+      line-height: 1.55;
+      margin-bottom: 16px;
+    }
+
+    .empty-state code {
+      font-family: var(--mono);
+      font-size: 0.79rem;
+      color: #c7d2fe;
+      background: rgba(99, 102, 241, 0.12);
+      padding: 2px 6px;
+      border-radius: 5px;
+    }
+
+    .chips {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: center;
+      gap: 8px;
+    }
+
+    .chip {
+      font-size: 0.77rem;
+      color: var(--text-secondary);
+      background: var(--input);
+      border: 1px solid var(--border);
+      padding: 6px 12px;
+      border-radius: 999px;
+      cursor: pointer;
+      transition: all 0.15s ease;
+    }
+
+    .chip:hover {
+      color: var(--text);
+      border-color: var(--accent);
+      background: rgba(99, 102, 241, 0.12);
+    }
+
+    .run-card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 14px 16px;
+      display: grid;
+      grid-template-columns: minmax(220px, 1fr) minmax(240px, 310px);
+      gap: 16px;
+      align-items: start;
+      box-shadow: 0 8px 28px rgba(0, 0, 0, 0.28);
+    }
+
+    .run-left {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      min-width: 0;
+    }
+
+    .card-eyebrow {
+      font-size: 0.69rem;
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      color: var(--text-muted);
+    }
+
+    .prompt-text {
+      font-size: 0.9rem;
+      line-height: 1.5;
+      color: var(--text);
+      word-break: break-word;
+    }
+
+    .neg-sub {
+      padding-top: 8px;
+      border-top: 1px solid var(--border);
+      font-size: 0.79rem;
+      color: var(--text-secondary);
+      line-height: 1.45;
+      word-break: break-word;
+    }
+
+    .neg-sub strong {
+      color: var(--text-muted);
+      font-weight: 500;
+    }
+
+    .cfg-pills {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      margin-top: 2px;
+    }
+
+    .cfg-pill {
+      font-family: var(--mono);
+      font-size: 0.72rem;
+      color: var(--text-secondary);
+      background: var(--input);
+      border: 1px solid var(--border);
+      padding: 3px 8px;
+      border-radius: 6px;
+    }
+
+    .run-right {
+      display: flex;
+      flex-direction: column;
+      min-width: 0;
+    }
+
+    .status-line {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 10px;
+      font-size: 0.79rem;
+      color: var(--text-secondary);
+      margin-bottom: 6px;
+      min-width: 0;
+    }
+
+    .m-status {
+      min-width: 0;
+      flex: 1;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    .pct-label {
+      font-family: var(--mono);
+      font-size: 0.74rem;
+      color: var(--text-muted);
+      font-variant-numeric: tabular-nums;
+      white-space: nowrap;
+      flex-shrink: 0;
+    }
+
+    .track {
+      height: 4px;
+      width: 100%;
+      background: rgba(255, 255, 255, 0.06);
+      border-radius: 999px;
+      overflow: hidden;
+      margin-bottom: 8px;
+    }
+
+    .fill {
+      height: 100%;
+      width: 0%;
+      background: linear-gradient(90deg, #6366f1, #8b5cf6);
+      transition: width 0.16s ease;
+    }
+
+    .preview-frame {
+      position: relative;
+      display: none;
+      width: 100%;
+      max-height: clamp(210px, 33vh, 290px);
+      border-radius: 12px;
+      overflow: hidden;
+      border: 1px solid var(--border-strong);
+      background: #0b0b0e;
+    }
+
+    .preview-frame img {
+      display: block;
+      width: 100%;
+      height: 100%;
+      max-height: clamp(210px, 33vh, 290px);
+      object-fit: contain;
+      cursor: zoom-in;
+    }
+
+    .stage-pill {
+      position: absolute;
+      top: 9px;
+      left: 9px;
+      font-size: 0.7rem;
+      font-weight: 500;
+      padding: 3px 9px;
+      border-radius: 999px;
+      background: rgba(9, 9, 11, 0.78);
+      backdrop-filter: blur(8px);
+      border: 1px solid rgba(255, 255, 255, 0.14);
+      color: #fff;
+    }
+
+    .result-actions {
+      display: none;
+      margin-top: 8px;
+      padding-top: 8px;
+      border-top: 1px solid var(--border);
+      justify-content: space-between;
+      align-items: center;
+      gap: 6px;
+      flex-wrap: wrap;
+    }
+
+    .action-btn {
+      font-size: 0.75rem;
+      font-weight: 500;
+      color: var(--text);
+      background: var(--input);
+      border: 1px solid var(--border);
+      padding: 5px 9px;
+      border-radius: 8px;
+      text-decoration: none;
+      cursor: pointer;
+      transition: all 0.15s ease;
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+    }
+
+    .action-btn:hover {
+      background: #202027;
+      border-color: var(--border-strong);
+    }
+
+    .love-btn.loved {
+      color: #fecdd3;
+      border-color: rgba(244, 63, 94, 0.45);
+      background: rgba(244, 63, 94, 0.16);
+    }
+
+    .gallery-panel {
+      border-left: 1px solid var(--border);
+      background: rgba(17, 17, 20, 0.72);
+      display: flex;
+      flex-direction: column;
+      min-height: 0;
+    }
+
+    .gallery-header {
+      height: 46px;
+      padding: 0 12px;
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 6px;
+      flex-shrink: 0;
+    }
+
+    .tab-group {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .tab-btn {
+      background: transparent;
+      border: 1px solid transparent;
+      color: var(--text-muted);
+      font-size: 0.72rem;
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      padding: 4px 8px;
+      border-radius: 8px;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      transition: all 0.15s ease;
+    }
+
+    .tab-btn:hover {
+      color: var(--text-secondary);
+      background: var(--input);
+    }
+
+    .tab-btn.active {
+      color: var(--text);
+      background: var(--input);
+      border-color: var(--border-strong);
+    }
+
+    .gallery-count {
+      font-family: var(--mono);
+      font-size: 0.69rem;
+      color: var(--text-secondary);
+      background: rgba(255, 255, 255, 0.05);
+      padding: 1px 6px;
+      border-radius: 999px;
+    }
+
+    .gallery-body {
+      flex: 1;
+      overflow-y: auto;
+      padding: 14px;
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 10px;
+      align-content: start;
+    }
+
+    .favorites-body {
+      flex: 1;
+      overflow-y: auto;
+      padding: 12px;
+      display: none;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .fav-toolbar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      padding-bottom: 4px;
+    }
+
+    .fav-toggle-btn {
+      background: var(--input);
+      border: 1px solid var(--border);
+      color: var(--text-secondary);
+      font-size: 0.7rem;
+      font-weight: 500;
+      padding: 4px 9px;
+      border-radius: 7px;
+      cursor: pointer;
+      transition: all 0.15s ease;
+    }
+
+    .fav-toggle-btn:hover {
+      color: var(--text);
+      border-color: var(--border-strong);
+      background: #202027;
+    }
+
+    .fav-list {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .favorites-body.details-hidden .fav-list {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 10px;
+      align-content: start;
+    }
+
+    .favorites-body.details-hidden .fav-item {
+      padding: 0;
+      gap: 0;
+      aspect-ratio: 1 / 1;
+      overflow: hidden;
+      border-radius: 10px;
+      position: relative;
+      cursor: pointer;
+    }
+
+    .favorites-body.details-hidden .fav-top,
+    .favorites-body.details-hidden .fav-meta,
+    .favorites-body.details-hidden .fav-actions {
+      display: none;
+    }
+
+    .favorites-body.details-hidden .fav-grid-img {
+      display: block;
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+    }
+
+    .fav-grid-img {
+      display: none;
+    }
+
+    .gallery-empty {
+      grid-column: 1 / -1;
+      text-align: center;
+      padding: 36px 12px;
+      font-size: 0.79rem;
+      color: var(--text-muted);
+      line-height: 1.5;
+    }
+
+    .thumb-card {
+      position: relative;
+      border-radius: 10px;
+      overflow: hidden;
+      border: 1px solid var(--border);
+      background: var(--card);
+      aspect-ratio: 1 / 1;
+      cursor: zoom-in;
+      transition: border-color 0.15s ease, transform 0.15s ease;
+    }
+
+    .thumb-card:hover {
+      border-color: rgba(99, 102, 241, 0.55);
+      transform: translateY(-1px);
+    }
+
+    .thumb-card img {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      display: block;
+    }
+
+    .thumb-meta {
+      position: absolute;
+      inset: auto 0 0 0;
+      padding: 6px 8px;
+      background: linear-gradient(to top, rgba(9, 9, 11, 0.88), transparent);
+      font-family: var(--mono);
+      font-size: 0.66rem;
+      color: var(--text-secondary);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .fav-item {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 11px;
+      padding: 10px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      cursor: pointer;
+      transition: border-color 0.15s ease, transform 0.15s ease;
+    }
+
+    .fav-item:hover {
+      border-color: rgba(99, 102, 241, 0.45);
+      transform: translateY(-1px);
+    }
+
+    .fav-top {
+      display: flex;
+      gap: 9px;
+      align-items: flex-start;
+    }
+
+    .fav-thumb {
+      width: 54px;
+      height: 54px;
+      border-radius: 7px;
+      object-fit: cover;
+      border: 1px solid var(--border-strong);
+      background: #0b0b0e;
+      flex-shrink: 0;
+    }
+
+    .fav-prompt {
+      font-size: 0.78rem;
+      line-height: 1.4;
+      color: var(--text);
+      display: -webkit-box;
+      -webkit-line-clamp: 3;
+      -webkit-box-orient: vertical;
+      overflow: hidden;
+      word-break: break-word;
+    }
+
+    .fav-meta {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 4px;
+    }
+
+    .fav-pill {
+      font-family: var(--mono);
+      font-size: 0.65rem;
+      color: var(--text-secondary);
+      background: var(--input);
+      border: 1px solid var(--border);
+      padding: 2px 6px;
+      border-radius: 5px;
+    }
+
+    .fav-actions {
+      display: flex;
+      justify-content: space-between;
+      gap: 6px;
+    }
+
+    .fav-actions .action-btn {
+      font-size: 0.71rem;
+      padding: 4px 8px;
+    }
+
+    footer {
+      padding: 8px 22px 14px;
+      background: linear-gradient(to top, var(--bg) 78%, transparent);
+      flex-shrink: 0;
+    }
+
+    .composer {
+      max-width: 1120px;
+      margin: 0 auto;
+      background: var(--surface);
+      border: 1px solid var(--border-strong);
+      border-radius: 16px;
+      padding: 12px 14px;
+      box-shadow: 0 12px 36px rgba(0, 0, 0, 0.45);
+      transition: border-color 0.15s ease, box-shadow 0.15s ease;
+    }
+
+    .composer:focus-within {
+      border-color: rgba(99, 102, 241, 0.55);
+      box-shadow: 0 12px 36px rgba(0, 0, 0, 0.5), 0 0 0 3px rgba(99, 102, 241, 0.12);
+    }
+
+    #positive {
+      width: 100%;
+      background: transparent;
+      border: none;
+      color: var(--text);
+      font-family: inherit;
+      font-size: 0.92rem;
+      line-height: 1.45;
+      resize: none;
+      min-height: 42px;
+      max-height: 140px;
+      outline: none;
+    }
+
+    #positive::placeholder {
+      color: var(--text-muted);
+    }
+
+    .toolbar {
+      margin-top: 10px;
+      padding-top: 10px;
+      border-top: 1px solid var(--border);
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .neg-box {
+      flex: 1;
+      min-width: 200px;
+      display: flex;
+      align-items: center;
+      background: var(--input);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 0 10px;
+    }
+
+    .neg-box span {
+      font-size: 0.7rem;
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+      color: var(--text-muted);
+      margin-right: 8px;
+      user-select: none;
+    }
+
+    #negative {
+      width: 100%;
+      background: transparent;
+      border: none;
+      color: var(--text-secondary);
+      font-family: inherit;
+      font-size: 0.81rem;
+      padding: 7px 0;
+      outline: none;
+    }
+
+    #negative:focus {
+      color: var(--text);
+    }
+
+    .param {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      background: var(--input);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 4px 9px;
+      font-size: 0.75rem;
+      color: var(--text-muted);
+    }
+
+    .seed-group {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      background: var(--input);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 3px 6px 3px 9px;
+      font-size: 0.75rem;
+      color: var(--text-muted);
+    }
+
+    .seed-mode-select {
+      background: rgba(255, 255, 255, 0.04);
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      color: var(--text);
+      font-family: var(--mono);
+      font-size: 0.72rem;
+      padding: 2px 6px;
+      outline: none;
+      cursor: pointer;
+    }
+
+    .seed-mode-select option {
+      background: var(--surface);
+      color: var(--text);
+    }
+
+    .seed-group input {
+      width: 96px;
+      background: transparent;
+      border: 1px solid transparent;
+      border-radius: 5px;
+      color: var(--text);
+      font-family: var(--mono);
+      font-size: 0.78rem;
+      text-align: right;
+      padding: 2px 4px;
+      outline: none;
+    }
+
+    .seed-group input:focus {
+      border-color: rgba(99, 102, 241, 0.45);
+      background: rgba(255, 255, 255, 0.03);
+    }
+
+    .seed-group input:disabled {
+      opacity: 0.45;
+      cursor: not-allowed;
+    }
+
+    .param select {
+      max-width: 210px;
+      background: transparent;
+      border: none;
+      color: var(--text);
+      font-family: var(--mono);
+      font-size: 0.75rem;
+      outline: none;
+      cursor: pointer;
+    }
+
+    .param select option {
+      background: var(--surface);
+      color: var(--text);
+    }
+
+    .param input {
+      width: 48px;
+      background: transparent;
+      border: none;
+      color: var(--text);
+      font-family: var(--mono);
+      font-size: 0.79rem;
+      text-align: right;
+      outline: none;
+    }
+
+    #genBtn {
+      background: var(--accent);
+      color: #fff;
+      border: none;
+      border-radius: 8px;
+      padding: 8px 16px;
+      font-size: 0.84rem;
+      font-weight: 600;
+      cursor: pointer;
+      transition: background 0.15s ease;
+    }
+
+    #genBtn:hover {
+      background: var(--accent-hover);
+    }
+
+    #genBtn:disabled {
+      opacity: 0.45;
+      cursor: not-allowed;
+    }
+
+    .lightbox {
+      position: fixed;
+      inset: 0;
+      background: rgba(0, 0, 0, 0.86);
+      backdrop-filter: blur(8px);
+      display: none;
+      place-items: center;
+      padding: 24px;
+      z-index: 50;
+      cursor: zoom-out;
+    }
+
+    .lightbox.open {
+      display: grid;
+    }
+
+    .lightbox img {
+      max-width: 92vw;
+      max-height: 90vh;
+      border-radius: 12px;
+      border: 1px solid var(--border-strong);
+      box-shadow: 0 20px 60px rgba(0, 0, 0, 0.7);
+    }
+
+    .fav-modal {
+      position: fixed;
+      inset: 0;
+      background: rgba(0, 0, 0, 0.88);
+      backdrop-filter: blur(10px);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      padding: 24px;
+      z-index: 60;
+    }
+
+    .fav-modal.open {
+      display: flex;
+    }
+
+    .fav-modal-shell {
+      position: relative;
+      width: min(920px, 94vw);
+      max-height: 90vh;
+      background: var(--surface);
+      border: 1px solid var(--border-strong);
+      border-radius: 16px;
+      padding: 18px;
+      display: grid;
+      grid-template-columns: minmax(260px, 1.15fr) minmax(240px, 1fr);
+      gap: 18px;
+      align-items: center;
+      box-shadow: 0 24px 68px rgba(0, 0, 0, 0.75);
+    }
+
+    .fav-modal-stage {
+      position: relative;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      background: #0b0b0e;
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      overflow: hidden;
+      min-height: 280px;
+      max-height: 76vh;
+    }
+
+    .fav-modal-stage img {
+      display: block;
+      max-width: 100%;
+      max-height: 76vh;
+      object-fit: contain;
+    }
+
+    .fav-modal-noimg {
+      padding: 28px;
+      font-size: 0.84rem;
+      color: var(--text-muted);
+      text-align: center;
+    }
+
+    .fav-nav-btn {
+      position: absolute;
+      top: 50%;
+      transform: translateY(-50%);
+      width: 40px;
+      height: 40px;
+      border-radius: 999px;
+      border: 1px solid rgba(255, 255, 255, 0.18);
+      background: rgba(9, 9, 11, 0.82);
+      color: #fff;
+      display: grid;
+      place-items: center;
+      cursor: pointer;
+      transition: all 0.15s ease;
+      z-index: 2;
+    }
+
+    .fav-nav-btn svg {
+      width: 20px;
+      height: 20px;
+      stroke: currentColor;
+      fill: none;
+      stroke-width: 2.2;
+      stroke-linecap: round;
+      stroke-linejoin: round;
+    }
+
+    .fav-nav-btn:hover:not(:disabled) {
+      background: rgba(99, 102, 241, 0.88);
+      border-color: rgba(255, 255, 255, 0.35);
+    }
+
+    .fav-nav-btn:disabled {
+      opacity: 0.3;
+      cursor: not-allowed;
+    }
+
+    .fav-nav-prev {
+      left: 10px;
+    }
+
+    .fav-nav-next {
+      right: 10px;
+    }
+
+    .fav-modal-details {
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+      min-width: 0;
+      max-height: 76vh;
+      overflow-y: auto;
+    }
+
+    .fav-modal-top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+    }
+
+    .fav-modal-counter {
+      font-family: var(--mono);
+      font-size: 0.74rem;
+      color: var(--text-secondary);
+      background: var(--input);
+      border: 1px solid var(--border);
+      padding: 3px 9px;
+      border-radius: 999px;
+    }
+
+    .fav-modal-close {
+      background: var(--input);
+      border: 1px solid var(--border);
+      color: var(--text-secondary);
+      font-size: 0.76rem;
+      padding: 4px 10px;
+      border-radius: 8px;
+      cursor: pointer;
+      transition: all 0.15s ease;
+    }
+
+    .fav-modal-close:hover {
+      color: var(--text);
+      border-color: var(--border-strong);
+      background: #202027;
+    }
+
+    .fav-modal-prompt {
+      font-size: 0.88rem;
+      line-height: 1.5;
+      color: var(--text);
+      word-break: break-word;
+    }
+
+    .fav-modal-neg {
+      padding-top: 8px;
+      border-top: 1px solid var(--border);
+      font-size: 0.79rem;
+      line-height: 1.45;
+      color: var(--text-secondary);
+      word-break: break-word;
+    }
+
+    .fav-modal-neg strong {
+      color: var(--text-muted);
+      font-weight: 500;
+    }
+
+    .fav-modal-actions {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      padding-top: 8px;
+      border-top: 1px solid var(--border);
+    }
+
+    @media (max-width: 900px) {
+      .workspace {
+        grid-template-columns: 1fr;
+        grid-template-rows: minmax(0, 1fr) 230px;
+      }
+
+      .gallery-panel {
+        border-left: none;
+        border-top: 1px solid var(--border);
+      }
+
+      .gallery-body {
+        grid-template-columns: repeat(auto-fill, minmax(110px, 1fr));
+      }
+
+      .fav-modal-shell {
+        grid-template-columns: 1fr;
+        max-height: 92vh;
+        overflow-y: auto;
+      }
+    }
+
+    @media (max-width: 640px) {
+      header {
+        padding: 0 14px;
+      }
+
+      .brand-tag,
+      .brand-eng {
+        display: none;
+      }
+
+      .run-card {
+        grid-template-columns: 1fr;
+      }
+
+      #genBtn {
+        width: 100%;
+      }
+    }
+  </style>
+</head>
+
+<body>
+  <header>
+    <div class="brand">
+      <div class="brand-mark" aria-hidden="true">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
+          <path d="M12 3l2.2 5.8L20 11l-5.8 2.2L12 19l-2.2-5.8L4 11l5.8-2.2L12 3z" />
+        </svg>
+      </div>
+      <span class="brand-name">txt2img-ai</span>
+      <span class="brand-tag">Local Diffusion Studio</span>
+      <span class="brand-eng">Engineered by Shaon Majumder</span>
+    </div>
+
+    <div class="header-right">
+      <button type="button" id="clearBtn" class="clear-btn">Clear</button>
+      <div id="badge" class="status-pill">
+        <span class="dot"></span>
+        <span id="badgeText">Checking...</span>
+      </div>
+    </div>
+  </header>
+
+  <div class="workspace">
+    <main id="scrollArea">
+      <div id="chat" class="feed">
+        <section class="empty-state" id="welcomeCard">
+          <h1>Local Text-to-Image Studio</h1>
+          <p>
+            Each run shows the <strong>Prompt + Config</strong> alongside the <strong>Live Latent / Final Image</strong>
+            before <code>VAEDecode</code> completes, while saving outputs to the right-hand gallery.
+          </p>
+          <div class="chips">
+            <button type="button" class="chip"
+              data-prompt="couple photo of a woman wearing saree holding hand of a man wearing panjabi, realistic eyes realistic skin texture">Couple
+              photo ideas</button>
+            <button type="button" class="chip"
+              data-prompt="minimalist software engineer desk setup in morning light, mechanical keyboard, laptop, ceramic mug, architectural photography, 35mm lens">Minimalist
+              Workspace</button>
+            <!-- <button type="button" class="chip"
+              data-prompt="15 months old south asian baby wearing frock, standing, realistic eyes realistic skin texture">15
+              months old baby</button> -->
+            <button type="button" class="chip"
+              data-prompt="golden hour street photography in a lively South Asian city lane, warm sunlight between buildings, wet pavement reflections, 50mm lens">Golden
+              Hour Street</button>
+          </div>
+        </section>
+      </div>
+    </main>
+
+    <aside class="gallery-panel" aria-label="Generated Image Gallery and Favorites">
+      <div class="gallery-header">
+        <div class="tab-group">
+          <button type="button" id="tabGallery" class="tab-btn active">
+            Gallery <span id="galleryCount" class="gallery-count">0</span>
+          </button>
+          <button type="button" id="tabFavorites" class="tab-btn">
+            ♥ Favorites <span id="favCount" class="gallery-count">0</span>
+          </button>
+        </div>
+      </div>
+
+      <div id="galleryBody" class="gallery-body">
+        <div id="galleryEmpty" class="gallery-empty">
+          Generated images will appear here as you run prompts.
+        </div>
+      </div>
+
+      <div id="favoritesBody" class="favorites-body">
+        <div class="fav-toolbar">
+          <span class="card-eyebrow">Saved Presets</span>
+          <button type="button" id="toggleFavDetailsBtn" class="fav-toggle-btn">Hide Details</button>
+        </div>
+        <div id="favList" class="fav-list">
+          <div class="gallery-empty">
+            Click <strong>♥ Love</strong> on any generated result to save its prompt, workflow, seed, steps & CFG to
+            SQLite.
+          </div>
+        </div>
+      </div>
+    </aside>
+  </div>
+
+  <footer>
+    <form id="chatForm" class="composer">
+      <textarea id="positive" rows="2"
+        placeholder="Describe your image... (Enter to generate, Shift+Enter for new line)" required></textarea>
+
+      <div class="toolbar">
+        <div class="neg-box">
+          <span>Avoid</span>
+          <input id="negative" type="text" value="blurry, low quality, deformed, extra fingers, watermark"
+            placeholder="Negative prompt..." />
+        </div>
+
+        <label class="param" title="Select workflow from workflows folder">
+          Workflow
+          <select id="workflowSelect">
+            <option value="">Loading...</option>
+          </select>
+        </label>
+
+        <label class="param">
+          Steps
+          <input id="steps" type="number" min="1" max="60" value="20" />
+        </label>
+
+        <label class="param">
+          CFG
+          <input id="cfg" type="number" step="0.5" min="1" max="20" value="5.5" />
+        </label>
+
+        <div class="seed-group"
+          title="Choose Randomize for a new random seed each run, or Exact to use a specific seed number">
+          <span>Seed</span>
+          <select id="seedMode" class="seed-mode-select" aria-label="Seed mode">
+            <option value="random">Randomize</option>
+            <option value="exact">Exact</option>
+          </select>
+          <input id="seed" type="number" min="0" step="1" value="42" placeholder="Exact seed..." />
+        </div>
+
+        <button id="genBtn" type="submit">Generate</button>
+      </div>
+    </form>
+  </footer>
+
+  <div id="lightbox" class="lightbox" title="Click anywhere to close">
+    <img id="lightboxImg" alt="Full resolution output" />
+  </div>
+
+  <div id="favModal" class="fav-modal" role="dialog" aria-modal="true" aria-label="Expanded Favorite View">
+    <div id="favModalShell" class="fav-modal-shell">
+      <div class="fav-modal-stage">
+        <button type="button" id="favPrevBtn" class="fav-nav-btn fav-nav-prev" title="Previous favorite (Left Arrow)"
+          aria-label="Previous favorite">
+          <svg viewBox="0 0 24 24" aria-hidden="true">
+            <path d="M15 18l-6-6 6-6" />
+          </svg>
+        </button>
+        <img id="favModalImg" alt="Expanded favorite output" />
+        <div id="favModalNoImg" class="fav-modal-noimg" style="display: none;">No preview image saved for this favorite.
+        </div>
+        <button type="button" id="favNextBtn" class="fav-nav-btn fav-nav-next" title="Next favorite (Right Arrow)"
+          aria-label="Next favorite">
+          <svg viewBox="0 0 24 24" aria-hidden="true">
+            <path d="M9 18l6-6-6-6" />
+          </svg>
+        </button>
+      </div>
+      <div class="fav-modal-details">
+        <div class="fav-modal-top">
+          <span id="favModalCounter" class="fav-modal-counter">1 / 1</span>
+          <button type="button" id="favModalClose" class="fav-modal-close">Close (Esc)</button>
+        </div>
+        <div class="card-eyebrow">Prompt</div>
+        <div id="favModalPrompt" class="fav-modal-prompt"></div>
+        <div id="favModalNeg" class="fav-modal-neg"></div>
+        <div id="favModalMeta" class="fav-meta"></div>
+        <div class="fav-modal-actions">
+          <button type="button" id="favModalLoadBtn" class="action-btn">Load Preset</button>
+          <button type="button" id="favModalDelBtn" class="action-btn">Remove</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    (() => {
+      const STORAGE_KEY = "txt2img_studio_state_v2";
+
+      const scrollArea = document.getElementById("scrollArea");
+      const chat = document.getElementById("chat");
+      const form = document.getElementById("chatForm");
+      const positiveInput = document.getElementById("positive");
+      const negativeInput = document.getElementById("negative");
+      const workflowSelect = document.getElementById("workflowSelect");
+      const stepsInput = document.getElementById("steps");
+      const cfgInput = document.getElementById("cfg");
+      const seedModeSelect = document.getElementById("seedMode");
+      const seedInput = document.getElementById("seed");
+      const genBtn = document.getElementById("genBtn");
+      const clearBtn = document.getElementById("clearBtn");
+      const badge = document.getElementById("badge");
+      const badgeText = document.getElementById("badgeText");
+      const tabGallery = document.getElementById("tabGallery");
+      const tabFavorites = document.getElementById("tabFavorites");
+      const galleryBody = document.getElementById("galleryBody");
+      const favoritesBody = document.getElementById("favoritesBody");
+      const toggleFavDetailsBtn = document.getElementById("toggleFavDetailsBtn");
+      const favList = document.getElementById("favList");
+      const galleryCount = document.getElementById("galleryCount");
+      const favCount = document.getElementById("favCount");
+      const lightbox = document.getElementById("lightbox");
+      const lightboxImg = document.getElementById("lightboxImg");
+
+      const favModal = document.getElementById("favModal");
+      const favModalShell = document.getElementById("favModalShell");
+      const favPrevBtn = document.getElementById("favPrevBtn");
+      const favNextBtn = document.getElementById("favNextBtn");
+      const favModalImg = document.getElementById("favModalImg");
+      const favModalNoImg = document.getElementById("favModalNoImg");
+      const favModalCounter = document.getElementById("favModalCounter");
+      const favModalClose = document.getElementById("favModalClose");
+      const favModalPrompt = document.getElementById("favModalPrompt");
+      const favModalNeg = document.getElementById("favModalNeg");
+      const favModalMeta = document.getElementById("favModalMeta");
+      const favModalLoadBtn = document.getElementById("favModalLoadBtn");
+      const favModalDelBtn = document.getElementById("favModalDelBtn");
+
+      let ws = null;
+      let currentRun = null;
+      let lastJob = null;
+      let imageCount = 0;
+      let favDetailsHidden = false;
+      let currentFavorites = [];
+      let activeFavIndex = -1;
+
+      function syncFavDetailsState() {
+        favoritesBody.classList.toggle("details-hidden", favDetailsHidden);
+        toggleFavDetailsBtn.textContent = favDetailsHidden ? "Show Details" : "Hide Details";
+      }
+
+      toggleFavDetailsBtn.addEventListener("click", () => {
+        favDetailsHidden = !favDetailsHidden;
+        syncFavDetailsState();
+        saveFormState();
+      });
+
+      function syncSeedInputState() {
+        const isRandom = seedModeSelect.value === "random";
+        seedInput.disabled = isRandom;
+        if (isRandom) {
+          seedInput.title = "Randomize mode active (switch to Exact to type a fixed seed)";
+        } else {
+          seedInput.title = "Enter an exact seed number (e.g. 0, 42, 1077789689559985)";
+        }
+      }
+
+      function readSavedState() {
+        try {
+          const raw = localStorage.getItem(STORAGE_KEY);
+          return raw ? JSON.parse(raw) : {};
+        } catch {
+          return {};
+        }
+      }
+
+      function saveFormState() {
+        try {
+          const state = {
+            positive: positiveInput.value,
+            negative: negativeInput.value,
+            workflow: workflowSelect.value,
+            steps: stepsInput.value,
+            cfg: cfgInput.value,
+            seedMode: seedModeSelect.value,
+            seed: seedInput.value,
+            favDetailsHidden
+          };
+          localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+        } catch {
+          // Ignore storage quota errors
+        }
+      }
+
+      function restoreFormState() {
+        const saved = readSavedState();
+        if (typeof saved.positive === "string") {
+          positiveInput.value = saved.positive;
+          positiveInput.style.height = "auto";
+          positiveInput.style.height = Math.min(positiveInput.scrollHeight, 140) + "px";
+        }
+        if (typeof saved.negative === "string") {
+          negativeInput.value = saved.negative;
+        }
+        if (saved.steps !== undefined && saved.steps !== "") {
+          stepsInput.value = saved.steps;
+        }
+        if (saved.cfg !== undefined && saved.cfg !== "") {
+          cfgInput.value = saved.cfg;
+        }
+        if (saved.seedMode === "exact" || saved.seedMode === "random") {
+          seedModeSelect.value = saved.seedMode;
+        } else if (saved.seed !== undefined && Number(saved.seed) >= 0) {
+          seedModeSelect.value = "exact";
+        }
+        if (saved.seed !== undefined && saved.seed !== "" && Number(saved.seed) >= 0) {
+          seedInput.value = String(saved.seed);
+        }
+        if (typeof saved.favDetailsHidden === "boolean") {
+          favDetailsHidden = saved.favDetailsHidden;
+        }
+        syncSeedInputState();
+        syncFavDetailsState();
+      }
+
+      function escapeHtml(text) {
+        return String(text)
+          .replace(/&/g, "&")
+          .replace(/</g, "<")
+          .replace(/>/g, ">")
+          .replace(/"/g, "\"");
+      }
+
+      function scrollToBottom() {
+        scrollArea.scrollTop = scrollArea.scrollHeight;
+      }
+
+      function openLightbox(url) {
+        lightboxImg.src = url;
+        lightbox.classList.add("open");
+      }
+
+      function renderExpandedFavorite() {
+        if (activeFavIndex < 0 || activeFavIndex >= currentFavorites.length) {
+          closeFavoriteModal();
+          return;
+        }
+        const fav = currentFavorites[activeFavIndex];
+        favModalCounter.textContent = `${activeFavIndex + 1} / ${currentFavorites.length}`;
+        favPrevBtn.disabled = activeFavIndex <= 0;
+        favNextBtn.disabled = activeFavIndex >= currentFavorites.length - 1;
+
+        if (fav.image_url) {
+          favModalImg.src = fav.image_url;
+          favModalImg.style.display = "block";
+          favModalNoImg.style.display = "none";
+        } else {
+          favModalImg.removeAttribute("src");
+          favModalImg.style.display = "none";
+          favModalNoImg.style.display = "block";
+        }
+
+        favModalPrompt.textContent = fav.positive_prompt || "";
+        if (fav.negative_prompt) {
+          favModalNeg.style.display = "block";
+          favModalNeg.innerHTML = `<strong>Avoid:</strong> ${escapeHtml(fav.negative_prompt)}`;
+        } else {
+          favModalNeg.style.display = "none";
+          favModalNeg.innerHTML = "";
+        }
+
+        favModalMeta.innerHTML = `
+          ${fav.workflow ? `<span class="fav-pill">${escapeHtml(fav.workflow)}</span>` : ""}
+          <span class="fav-pill">Steps ${escapeHtml(fav.steps)}</span>
+          <span class="fav-pill">CFG ${escapeHtml(fav.cfg)}</span>
+          <span class="fav-pill">Seed ${escapeHtml(fav.seed)}</span>
+        `;
+      }
+
+      function openFavoriteModal(index) {
+        if (!currentFavorites.length) return;
+        activeFavIndex = Math.max(0, Math.min(index, currentFavorites.length - 1));
+        renderExpandedFavorite();
+        favModal.classList.add("open");
+      }
+
+      function closeFavoriteModal() {
+        favModal.classList.remove("open");
+        activeFavIndex = -1;
+      }
+
+      function stepFavoriteModal(delta) {
+        if (!favModal.classList.contains("open") || !currentFavorites.length) return;
+        const nextIdx = activeFavIndex + delta;
+        if (nextIdx >= 0 && nextIdx < currentFavorites.length) {
+          activeFavIndex = nextIdx;
+          renderExpandedFavorite();
+        }
+      }
+
+      favPrevBtn.addEventListener("click", (e) => {
+        e.stopPropagation();
+        stepFavoriteModal(-1);
+      });
+
+      favNextBtn.addEventListener("click", (e) => {
+        e.stopPropagation();
+        stepFavoriteModal(1);
+      });
+
+      favModalClose.addEventListener("click", (e) => {
+        e.stopPropagation();
+        closeFavoriteModal();
+      });
+
+      favModal.addEventListener("click", () => {
+        closeFavoriteModal();
+      });
+
+      favModalShell.addEventListener("click", (e) => {
+        e.stopPropagation();
+      });
+
+      favModalLoadBtn.addEventListener("click", () => {
+        if (activeFavIndex < 0 || activeFavIndex >= currentFavorites.length) return;
+        const fav = currentFavorites[activeFavIndex];
+        applyPreset(fav);
+        closeFavoriteModal();
+      });
+
+      favModalDelBtn.addEventListener("click", async () => {
+        if (activeFavIndex < 0 || activeFavIndex >= currentFavorites.length) return;
+        const fav = currentFavorites[activeFavIndex];
+        try {
+          const res = await fetch(`/api/favorites/${fav.id}`, { method: "DELETE" });
+          if (res.ok) {
+            await loadFavorites();
+            if (!currentFavorites.length) {
+              closeFavoriteModal();
+            } else {
+              activeFavIndex = Math.min(activeFavIndex, currentFavorites.length - 1);
+              renderExpandedFavorite();
+            }
+          }
+        } catch {
+          // Ignore network errors
+        }
+      });
+
+      function switchSidebarTab(tab) {
+        if (tab === "favorites") {
+          tabFavorites.classList.add("active");
+          tabGallery.classList.remove("active");
+          galleryBody.style.display = "none";
+          favoritesBody.style.display = "flex";
+        } else {
+          tabGallery.classList.add("active");
+          tabFavorites.classList.remove("active");
+          favoritesBody.style.display = "none";
+          galleryBody.style.display = "grid";
+        }
+      }
+
+      tabGallery.addEventListener("click", () => switchSidebarTab("gallery"));
+      tabFavorites.addEventListener("click", () => switchSidebarTab("favorites"));
+
+      function addToGallery(url, label) {
+        const empty = document.getElementById("galleryEmpty");
+        if (empty) empty.remove();
+
+        imageCount += 1;
+        galleryCount.textContent = String(imageCount);
+
+        const card = document.createElement("div");
+        card.className = "thumb-card";
+        card.title = `${label} — Click to view full size`;
+        card.innerHTML = `
+          <img src="${escapeHtml(url)}" alt="${escapeHtml(label)}" />
+          <div class="thumb-meta">${escapeHtml(label)}</div>
+        `;
+        card.addEventListener("click", () => openLightbox(url));
+        galleryBody.prepend(card);
+      }
+
+      function resetGallery() {
+        imageCount = 0;
+        galleryCount.textContent = "0";
+        galleryBody.innerHTML = `
+          <div id="galleryEmpty" class="gallery-empty">
+            Generated images will appear here as you run prompts.
+          </div>
+        `;
+      }
+
+      function applyPreset({ positive_prompt, negative_prompt, workflow, steps, cfg, seed }) {
+        positiveInput.value = positive_prompt || "";
+        negativeInput.value = negative_prompt || "";
+        if (workflow && Array.from(workflowSelect.options).some((o) => o.value === workflow)) {
+          workflowSelect.value = workflow;
+        }
+        if (steps !== undefined) stepsInput.value = steps;
+        if (cfg !== undefined) cfgInput.value = cfg;
+        if (seed !== undefined && Number(seed) >= 0) {
+          seedModeSelect.value = "exact";
+          seedInput.value = String(seed);
+        } else {
+          seedModeSelect.value = "random";
+        }
+        syncSeedInputState();
+        positiveInput.dispatchEvent(new Event("input"));
+        saveFormState();
+        positiveInput.focus();
+      }
+
+      function renderFavorites(favorites) {
+        currentFavorites = Array.isArray(favorites) ? favorites : [];
+        favCount.textContent = String(currentFavorites.length);
+        if (!currentFavorites.length) {
+          favList.innerHTML = `
+            <div class="gallery-empty">
+              Click <strong>♥ Love</strong> on any generated result to save its prompt, workflow, seed, steps & CFG to SQLite.
+            </div>
+          `;
+          return;
+        }
+
+        favList.innerHTML = "";
+        currentFavorites.forEach((fav, idx) => {
+          const item = document.createElement("div");
+          item.className = "fav-item";
+          if (fav.image_url) {
+            item.title = `Seed ${fav.seed} • Steps ${fav.steps} • CFG ${fav.cfg}`;
+          }
+          item.innerHTML = `
+            ${fav.image_url ? `<img class="fav-grid-img" src="${escapeHtml(fav.image_url)}" alt="Favorite image" />` : ""}
+            <div class="fav-top">
+              ${fav.image_url ? `<img class="fav-thumb" src="${escapeHtml(fav.image_url)}" alt="Favorite preview" />` : ""}
+              <div class="fav-prompt">${escapeHtml(fav.positive_prompt)}</div>
+            </div>
+            <div class="fav-meta">
+              <span class="fav-pill">${escapeHtml(fav.workflow)}</span>
+              <span class="fav-pill">Steps ${escapeHtml(fav.steps)}</span>
+              <span class="fav-pill">CFG ${escapeHtml(fav.cfg)}</span>
+              <span class="fav-pill">Seed ${escapeHtml(fav.seed)}</span>
+            </div>
+            <div class="fav-actions">
+              <button type="button" class="action-btn load-fav-btn">Load Preset</button>
+              <button type="button" class="action-btn del-fav-btn">Remove</button>
+            </div>
+          `;
+
+          item.addEventListener("click", () => {
+            openFavoriteModal(idx);
+          });
+
+          item.querySelector(".load-fav-btn").addEventListener("click", (e) => {
+            e.stopPropagation();
+            applyPreset(fav);
+          });
+
+          item.querySelector(".del-fav-btn").addEventListener("click", async (e) => {
+            e.stopPropagation();
+            try {
+              const res = await fetch(`/api/favorites/${fav.id}`, { method: "DELETE" });
+              if (res.ok) {
+                await loadFavorites();
+                if (favModal.classList.contains("open")) {
+                  if (!currentFavorites.length) {
+                    closeFavoriteModal();
+                  } else {
+                    activeFavIndex = Math.min(activeFavIndex, currentFavorites.length - 1);
+                    renderExpandedFavorite();
+                  }
+                }
+              }
+            } catch {
+              // Ignore network errors
+            }
+          });
+
+          favList.appendChild(item);
+        });
+      }
+
+      async function loadFavorites() {
+        try {
+          const res = await fetch("/api/favorites");
+          if (!res.ok) return;
+          const data = await res.json();
+          renderFavorites(Array.isArray(data.favorites) ? data.favorites : []);
+        } catch {
+          // Ignore network errors
+        }
+      }
+
+      async function loadWorkflows() {
+        const saved = readSavedState();
+        const preferredSelection = workflowSelect.value || saved.workflow || "";
+        try {
+          const res = await fetch("/api/workflows");
+          if (!res.ok) throw new Error("Failed to fetch workflows");
+          const data = await res.json();
+          const list = Array.isArray(data.workflows) ? data.workflows : [];
+
+          workflowSelect.innerHTML = "";
+          if (list.length === 0) {
+            const opt = document.createElement("option");
+            opt.value = "";
+            opt.textContent = "No .json workflows";
+            workflowSelect.appendChild(opt);
+            return;
+          }
+
+          list.forEach((wfName) => {
+            const opt = document.createElement("option");
+            opt.value = wfName;
+            opt.textContent = wfName;
+            workflowSelect.appendChild(opt);
+          });
+
+          if (preferredSelection && list.includes(preferredSelection)) {
+            workflowSelect.value = preferredSelection;
+          } else if (data.default && list.includes(data.default)) {
+            workflowSelect.value = data.default;
+          } else {
+            workflowSelect.value = list[0];
+          }
+          saveFormState();
+        } catch {
+          workflowSelect.innerHTML = `<option value="">Error loading workflows</option>`;
+        }
+      }
+
+      positiveInput.addEventListener("input", () => {
+        positiveInput.style.height = "auto";
+        positiveInput.style.height = Math.min(positiveInput.scrollHeight, 140) + "px";
+        saveFormState();
+      });
+
+      negativeInput.addEventListener("input", saveFormState);
+      workflowSelect.addEventListener("change", saveFormState);
+      stepsInput.addEventListener("input", saveFormState);
+      cfgInput.addEventListener("input", saveFormState);
+      seedModeSelect.addEventListener("change", () => {
+        syncSeedInputState();
+        if (seedModeSelect.value === "exact") {
+          seedInput.focus();
+          seedInput.select();
+        }
+        saveFormState();
+      });
+      seedInput.addEventListener("input", saveFormState);
+
+      positiveInput.addEventListener("keydown", (e) => {
+        if (e.key === "Enter" && !e.shiftKey) {
+          e.preventDefault();
+          if (!genBtn.disabled) {
+            form.requestSubmit();
+          }
+        }
+      });
+
+      document.querySelectorAll(".chip").forEach((chip) => {
+        chip.addEventListener("click", () => {
+          positiveInput.value = chip.dataset.prompt || "";
+          positiveInput.dispatchEvent(new Event("input"));
+          positiveInput.focus();
+        });
+      });
+
+      clearBtn.addEventListener("click", () => {
+        chat.innerHTML = "";
+        currentRun = null;
+        genBtn.disabled = false;
+        resetGallery();
+      });
+
+      lightbox.addEventListener("click", () => {
+        lightbox.classList.remove("open");
+      });
+
+      document.addEventListener("keydown", (e) => {
+        if (favModal.classList.contains("open")) {
+          if (e.key === "Escape") {
+            closeFavoriteModal();
+          } else if (e.key === "ArrowLeft") {
+            stepFavoriteModal(-1);
+          } else if (e.key === "ArrowRight") {
+            stepFavoriteModal(1);
+          }
+          return;
+        }
+        if (e.key === "Escape") {
+          lightbox.classList.remove("open");
+        }
+      });
+
+      async function refreshHealth() {
+        try {
+          const res = await fetch("/api/health");
+          if (!res.ok) throw new Error("Health endpoint error");
+          const data = await res.json();
+          if (data.comfy_connected && data.workflow_found) {
+            badgeText.textContent = `GPU Ready • ${data.comfy_host}`;
+            badge.className = "status-pill ok";
+          } else if (!data.workflow_found) {
+            badgeText.textContent = "Missing Workflow JSON";
+            badge.className = "status-pill err";
+          } else {
+            badgeText.textContent = `ComfyUI Offline • ${data.comfy_host}`;
+            badge.className = "status-pill err";
+          }
+        } catch {
+          badgeText.textContent = "Server Offline";
+          badge.className = "status-pill err";
+        }
+      }
+
+      function addRunCard({ positive, negative, workflow, steps, cfg, seedMode, seed }) {
+        const el = document.createElement("article");
+        el.className = "run-card";
+        const seedDisplay = seedMode === "exact" && seed >= 0 ? `Seed ${seed} (Exact)` : "Seed Random";
+        el.innerHTML = `
+          <div class="run-left">
+            <div class="card-eyebrow">Prompt & Config</div>
+            <div class="prompt-text">${escapeHtml(positive)}</div>
+            ${negative ? `<div class="neg-sub"><strong>Avoid:</strong> ${escapeHtml(negative)}</div>` : ""}
+            <div class="cfg-pills">
+              ${workflow ? `<span class="cfg-pill">${escapeHtml(workflow)}</span>` : ""}
+              <span class="cfg-pill">Steps ${escapeHtml(steps)}</span>
+              <span class="cfg-pill">CFG ${escapeHtml(cfg)}</span>
+              <span class="cfg-pill m-seed">${escapeHtml(seedDisplay)}</span>
+              <span class="cfg-pill">512×512</span>
+            </div>
+          </div>
+          <div class="run-right">
+            <div class="status-line">
+              <span class="m-status">Initializing...</span>
+              <span class="pct-label m-pct">0%</span>
+            </div>
+            <div class="track"><div class="fill m-fill"></div></div>
+            <div class="preview-frame">
+              <span class="stage-pill">Latent Preview</span>
+              <img alt="Generation output" />
+            </div>
+            <div class="result-actions"></div>
+          </div>
+        `;
+        chat.appendChild(el);
+        scrollToBottom();
+        return el;
+      }
+
+      function connectWebSocket() {
+        const proto = location.protocol === "https:" ? "wss" : "ws";
+        ws = new WebSocket(`${proto}://${location.host}/ws/generate`);
+
+        ws.onmessage = (event) => {
+          let payload;
+          try {
+            payload = JSON.parse(event.data);
+          } catch {
+            return;
+          }
+          if (!currentRun) return;
+
+          const statusEl = currentRun.querySelector(".m-status");
+          const pctEl = currentRun.querySelector(".m-pct");
+          const fillEl = currentRun.querySelector(".m-fill");
+          const frameEl = currentRun.querySelector(".preview-frame");
+          const pillEl = currentRun.querySelector(".stage-pill");
+          const imgEl = currentRun.querySelector("img");
+          const actionsEl = currentRun.querySelector(".result-actions");
+          const seedPillEl = currentRun.querySelector(".m-seed");
+
+          if (payload.type === "status") {
+            statusEl.textContent = payload.message || "Working...";
+            statusEl.title = statusEl.textContent;
+          } else if (payload.type === "progress") {
+            const maxSteps = Math.max(1, Number(payload.max) || 1);
+            const curStep = Math.max(0, Number(payload.step) || 0);
+            const pct = Math.min(100, Math.round((curStep / maxSteps) * 100));
+            statusEl.textContent = payload.message || `Step ${curStep}/${maxSteps}`;
+            statusEl.title = statusEl.textContent;
+            pctEl.textContent = `${curStep}/${maxSteps} • ${pct}%`;
+            fillEl.style.width = `${pct}%`;
+          } else if (payload.type === "preview" && payload.image) {
+            frameEl.style.display = "block";
+            pillEl.textContent = "Live Latent Denoising";
+            imgEl.style.objectFit = "cover";
+            imgEl.src = payload.image;
+            scrollToBottom();
+          } else if (payload.type === "complete") {
+            fillEl.style.width = "100%";
+            pctEl.textContent = "100%";
+            statusEl.textContent = payload.message || "Completed";
+            statusEl.title = statusEl.textContent;
+
+            if (Array.isArray(payload.images) && payload.images.length > 0) {
+              const out = payload.images[0];
+              frameEl.style.display = "block";
+              pillEl.textContent = "Final Output";
+              imgEl.style.objectFit = "contain";
+              imgEl.src = out.url;
+              imgEl.onclick = () => openLightbox(out.url);
+
+              const resolvedSeed = payload.seed ?? (lastJob ? lastJob.seed : -1);
+              const resolvedWorkflow = payload.workflow || (lastJob ? lastJob.workflow : "");
+              if (seedPillEl && resolvedSeed !== undefined) {
+                seedPillEl.textContent = `Seed ${resolvedSeed}`;
+              }
+
+              addToGallery(out.url, `Seed ${resolvedSeed}`);
+
+              actionsEl.style.display = "flex";
+              actionsEl.innerHTML = `
+                <button type="button" class="action-btn love-btn" title="Save steps, CFG, workflow, seed & prompts to SQLite">♥ Love</button>
+                <button type="button" class="action-btn reuse-btn">Use Exact Seed (${escapeHtml(resolvedSeed)})</button>
+                <a class="action-btn" href="${escapeHtml(out.url)}" download="${escapeHtml(out.filename)}">Download PNG</a>
+              `;
+
+              if (lastJob) {
+                const snapshot = {
+                  positive_prompt: lastJob.positive,
+                  negative_prompt: lastJob.negative,
+                  steps: lastJob.steps,
+                  cfg: lastJob.cfg,
+                  seed: resolvedSeed,
+                  workflow: resolvedWorkflow,
+                  image_url: out.url
+                };
+
+                const loveBtn = actionsEl.querySelector(".love-btn");
+                if (loveBtn) {
+                  loveBtn.onclick = async () => {
+                    if (loveBtn.dataset.saved === "1") return;
+                    loveBtn.disabled = true;
+                    loveBtn.textContent = "Saving...";
+                    try {
+                      const res = await fetch("/api/favorites", {
+                        method: "POST",
+                        headers: { "Content-Type": "application/json" },
+                        body: JSON.stringify({
+                          steps: snapshot.steps,
+                          cfg: snapshot.cfg,
+                          workflow: snapshot.workflow,
+                          seed: snapshot.seed,
+                          positive_prompt: snapshot.positive_prompt,
+                          negative_prompt: snapshot.negative_prompt,
+                          image_url: snapshot.image_url
+                        })
+                      });
+                      if (!res.ok) throw new Error("Failed to save favorite");
+                      loveBtn.dataset.saved = "1";
+                      loveBtn.classList.add("loved");
+                      loveBtn.textContent = "♥ Saved";
+                      await loadFavorites();
+                    } catch {
+                      loveBtn.textContent = "Retry Love";
+                    } finally {
+                      loveBtn.disabled = false;
+                    }
+                  };
+                }
+
+                const reuseBtn = actionsEl.querySelector(".reuse-btn");
+                if (reuseBtn) {
+                  reuseBtn.onclick = () => {
+                    applyPreset(snapshot);
+                  };
+                }
+              }
+            }
+
+            genBtn.disabled = false;
+            scrollToBottom();
+          } else if (payload.type === "error") {
+            statusEl.textContent = payload.message || "Generation failed";
+            statusEl.title = statusEl.textContent;
+            statusEl.style.color = "#f87171";
+            genBtn.disabled = false;
+          }
+        };
+
+        ws.onerror = () => {
+          // Handled cleanly by onclose reconnect
+        };
+
+        ws.onclose = () => {
+          setTimeout(connectWebSocket, 2000);
+        };
+      }
+
+      form.addEventListener("submit", (e) => {
+        e.preventDefault();
+        const positive = positiveInput.value.trim();
+        const negative = negativeInput.value.trim();
+        const workflow = workflowSelect.value;
+        const steps = parseInt(stepsInput.value, 10) || 20;
+        const cfg = parseFloat(cfgInput.value) || 5.5;
+        const seedMode = seedModeSelect.value === "exact" ? "exact" : "random";
+        const parsedExactSeed = parseInt(seedInput.value, 10);
+        const exactSeed = Number.isNaN(parsedExactSeed) ? 0 : Math.max(0, parsedExactSeed);
+        const seedToSend = seedMode === "exact" ? exactSeed : -1;
+
+        if (!positive) return;
+
+        if (seedMode === "exact") {
+          seedInput.value = String(exactSeed);
+        }
+        saveFormState();
+
+        if (!ws || ws.readyState !== WebSocket.OPEN) {
+          badgeText.textContent = "Reconnecting...";
+          badge.className = "status-pill err";
+          return;
+        }
+
+        const welcome = document.getElementById("welcomeCard");
+        if (welcome) welcome.remove();
+
+        lastJob = { positive, negative, workflow, steps, cfg, seedMode, seed: seedToSend };
+        currentRun = addRunCard(lastJob);
+        genBtn.disabled = true;
+
+        ws.send(
+          JSON.stringify({
+            positive,
+            negative,
+            workflow,
+            steps,
+            cfg,
+            randomize_seed: seedMode === "random",
+            seed: seedToSend,
+            width: 512,
+            height: 512
+          })
+        );
+      });
+
+      restoreFormState();
+      loadWorkflows();
+      loadFavorites();
+      refreshHealth();
+      connectWebSocket();
+    })();
+  </script>
+</body>
+
+</html>
